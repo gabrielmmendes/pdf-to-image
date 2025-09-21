@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Conversor de PDF para PNG</title>
+    <title>Conversor de PDF para PNG | Download em Massa</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -37,7 +39,7 @@
             text-align: center;
             color: #2c3e50;
             margin-bottom: 20px;
-            font-size: 2.5rem;
+            font-size: 2.2rem;
             text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
         }
         
@@ -46,6 +48,7 @@
             margin-bottom: 30px;
             color: #7f8c8d;
             font-size: 1.1rem;
+            line-height: 1.5;
         }
         
         .upload-area {
@@ -134,13 +137,32 @@
             transition: all 0.3s;
         }
         
-        .action-btn:disabled {
+        .download-all-btn {
+            background: #9b59b6;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s;
+            margin-left: 10px;
+        }
+        
+        .action-btn:disabled, .download-all-btn:disabled {
             background: #95a5a6;
             cursor: not-allowed;
         }
         
         .action-btn:not(:disabled):hover {
             background: #219653;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .download-all-btn:not(:disabled):hover {
+            background: #8e44ad;
             transform: translateY(-2px);
             box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
         }
@@ -170,11 +192,25 @@
             transition: width 0.3s;
         }
         
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .results-title {
+            font-size: 1.5rem;
+            color: #2c3e50;
+        }
+        
         .results {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
             gap: 25px;
-            margin-top: 30px;
+            margin-top: 10px;
         }
         
         .result-item {
@@ -236,6 +272,25 @@
             font-size: 0.9rem;
         }
         
+        .github-info {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+            max-width: 600px;
+        }
+        
+        .github-link {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        
+        .github-link:hover {
+            text-decoration: underline;
+        }
+        
         @media (max-width: 768px) {
             .controls {
                 flex-direction: column;
@@ -245,12 +300,21 @@
             .results {
                 grid-template-columns: 1fr;
             }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .results-header {
+                flex-direction: column;
+                gap: 15px;
+            }
         }
     </style>
 </head>
 <body>
-    <h1>Conversor de PDF para Imagens PNG</h1>
-    <p class="description">Converta suas páginas de PDF em imagens PNG de alta qualidade diretamente no navegador</p>
+    <h1>Conversor de PDF para PNG</h1>
+    <p class="description">Converta suas páginas de PDF em imagens PNG de alta qualidade e faça download de todas de uma vez</p>
     
     <div class="container">
         <div class="upload-area" id="uploadArea">
@@ -267,6 +331,7 @@
             </div>
             
             <button id="convertBtn" class="action-btn" disabled>Converter PDF</button>
+            <button id="downloadAllBtn" class="download-all-btn" disabled>Download Todas as Páginas (ZIP)</button>
         </div>
         
         <div class="progress-container">
@@ -275,11 +340,24 @@
         
         <div class="status" id="status">Aguardando arquivo PDF...</div>
         
-        <div class="results" id="resultsContainer"></div>
+        <div id="resultsSection" style="display: none;">
+            <div class="results-header">
+                <h2 class="results-title">Páginas Convertidas</h2>
+                <button id="downloadAllBtn2" class="download-all-btn">Download Todas as Páginas (ZIP)</button>
+            </div>
+            <div class="results" id="resultsContainer"></div>
+        </div>
+    </div>
+    
+    <div class="github-info">
+        <h3>Como usar no GitHub Pages</h3>
+        <p>1. Faça um fork deste projeto no GitHub</p>
+        <p>2. Ative o GitHub Pages nas configurações do repositório</p>
+        <p>3. Seu conversor estará online em: <code>seuusuario.github.io/nome-do-repositorio</code></p>
     </div>
     
     <footer>
-        <p>© 2023 Conversor de PDF para PNG - Funciona 100% no navegador</p>
+        <p>© 2023 Conversor de PDF para PNG - Hospedado no GitHub Pages</p>
     </footer>
 
     <script>
@@ -291,18 +369,24 @@
         const fileInput = document.getElementById('fileInput');
         const uploadArea = document.getElementById('uploadArea');
         const convertBtn = document.getElementById('convertBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const downloadAllBtn2 = document.getElementById('downloadAllBtn2');
         const qualitySlider = document.getElementById('qualitySlider');
         const qualityValue = document.getElementById('qualityValue');
         const progressBar = document.getElementById('progressBar');
         const status = document.getElementById('status');
         const resultsContainer = document.getElementById('resultsContainer');
+        const resultsSection = document.getElementById('resultsSection');
         
         let currentPdf = null;
         let pdfFile = null;
+        let convertedImages = [];
         
         // Event Listeners
         fileInput.addEventListener('change', handleFileSelect);
         convertBtn.addEventListener('click', convertPdfToImages);
+        downloadAllBtn.addEventListener('click', downloadAllPages);
+        downloadAllBtn2.addEventListener('click', downloadAllPages);
         qualitySlider.addEventListener('input', updateQualityValue);
         
         // Drag and drop
@@ -358,6 +442,9 @@
                 // Limpar resultados anteriores
                 resultsContainer.innerHTML = '';
                 progressBar.style.width = '0%';
+                convertedImages = [];
+                resultsSection.style.display = 'none';
+                downloadAllBtn.disabled = true;
             } else {
                 status.textContent = 'Por favor, selecione um arquivo PDF válido.';
             }
@@ -388,12 +475,14 @@
             try {
                 status.textContent = 'Convertendo PDF...';
                 convertBtn.disabled = true;
+                downloadAllBtn.disabled = true;
                 
                 const arrayBuffer = await readFileAsArrayBuffer(pdfFile);
                 currentPdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
                 
                 const totalPages = currentPdf.numPages;
                 resultsContainer.innerHTML = '';
+                convertedImages = [];
                 
                 for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
                     // Atualizar progresso
@@ -402,6 +491,12 @@
                     
                     const page = await currentPdf.getPage(pageNumber);
                     const imageData = await renderPageToImage(page);
+                    
+                    // Armazenar imagem para possível download em massa
+                    convertedImages.push({
+                        data: imageData,
+                        pageNumber: pageNumber
+                    });
                     
                     // Criar elemento de resultado
                     createResultItem(imageData, pageNumber);
@@ -412,6 +507,8 @@
                 
                 status.textContent = `Conversão concluída! ${totalPages} página(s) convertida(s).`;
                 progressBar.style.width = '100%';
+                downloadAllBtn.disabled = false;
+                resultsSection.style.display = 'block';
                 
             } catch (error) {
                 console.error('Erro ao converter PDF:', error);
@@ -419,6 +516,54 @@
             } finally {
                 convertBtn.disabled = false;
             }
+        }
+        
+        async function downloadAllPages() {
+            if (convertedImages.length === 0) return;
+            
+            try {
+                status.textContent = 'Preparando arquivo ZIP...';
+                const zip = new JSZip();
+                const filename = pdfFile.name.replace('.pdf', '');
+                
+                // Adicionar cada imagem ao ZIP
+                for (const image of convertedImages) {
+                    // Converter dataURL para blob
+                    const blob = dataURLToBlob(image.data);
+                    zip.file(`${filename}_pagina_${image.pageNumber}.png`, blob);
+                }
+                
+                // Gerar o arquivo ZIP
+                const zipBlob = await zip.generateAsync({
+                    type: 'blob',
+                    compression: 'DEFLATE',
+                    compressionOptions: {
+                        level: 6
+                    }
+                });
+                
+                // Fazer download do ZIP
+                saveAs(zipBlob, `${filename}_todas_as_paginas.zip`);
+                
+                status.textContent = `Download do ZIP iniciado! ${convertedImages.length} páginas incluídas.`;
+                
+            } catch (error) {
+                console.error('Erro ao criar arquivo ZIP:', error);
+                status.textContent = 'Erro ao criar arquivo ZIP: ' + error.message;
+            }
+        }
+        
+        function dataURLToBlob(dataURL) {
+            const parts = dataURL.split(';base64,');
+            const contentType = parts[0].split(':')[1];
+            const raw = window.atob(parts[1]);
+            const uInt8Array = new Uint8Array(raw.length);
+            
+            for (let i = 0; i < raw.length; ++i) {
+                uInt8Array[i] = raw.charCodeAt(i);
+            }
+            
+            return new Blob([uInt8Array], { type: contentType });
         }
         
         function readFileAsArrayBuffer(file) {
